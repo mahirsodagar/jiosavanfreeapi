@@ -41,7 +41,7 @@ def get_song(id, lyrics):
 
 
 def get_song_id(url):
-    res = requests.get(url, data=[('bitrate', '320')])
+    res = requests.get(url)
     try:
         return(res.text.split('"pid":"'))[1].split('","')[0]
     except IndexError:
@@ -73,8 +73,11 @@ def get_playlist(listId, lyrics):
     try:
         response = requests.get(endpoints.playlist_details_base_url+listId)
         if response.status_code == 200:
-            songs_json = response.text.encode().decode('unicode-escape')
-            songs_json = json.loads(songs_json)
+            try:
+                songs_json = json.loads(response.text)
+            except json.JSONDecodeError:
+                songs_json = response.text.encode().decode('unicode-escape')
+                songs_json = json.loads(songs_json)
             return helper.format_playlist(songs_json, lyrics)
         return None
     except Exception:
