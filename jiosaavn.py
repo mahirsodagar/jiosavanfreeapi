@@ -36,7 +36,8 @@ def get_song(id, lyrics):
         song_data = helper.format_song(song_response[id], lyrics)
         if song_data:
             return song_data
-    except:
+    except Exception:
+        print_exc()
         return None
 
 
