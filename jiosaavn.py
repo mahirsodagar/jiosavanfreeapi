@@ -6,15 +6,29 @@ from traceback import print_exc
 import re
 
 
+def parse_json(text):
+    """Parse a JioSaavn API response.
+
+    The responses are valid JSON. The legacy unicode-escape pass turns
+    escaped quotes inside strings (e.g. the "trivia" field) into bare
+    quotes and corrupts the document, so only fall back to it if the raw
+    text does not parse.
+    """
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        text = text.encode().decode('unicode-escape')
+        text = re.sub(r'\(From "([^"]+)"\)', r"(From '\1')", text)
+        return json.loads(text)
+
+
 def search_for_song(query, lyrics, songdata):
     if query.startswith('http') and 'saavn.com' in query:
         id = get_song_id(query)
         return get_song(id, lyrics)
 
     search_base_url = endpoints.search_base_url+query
-    response = requests.get(search_base_url).text.encode().decode('unicode-escape')
-    pattern = r'\(From "([^"]+)"\)'
-    response = json.loads(re.sub(pattern, r"(From '\1')", response))
+    response = parse_json(requests.get(search_base_url).text)
     song_response = response['songs']['data']
     if not songdata:
         return song_response
@@ -30,9 +44,7 @@ def search_for_song(query, lyrics, songdata):
 def get_song(id, lyrics):
     try:
         song_details_base_url = endpoints.song_details_base_url+id
-        song_response = requests.get(
-            song_details_base_url).text.encode().decode('unicode-escape')
-        song_response = json.loads(song_response)
+        song_response = parse_json(requests.get(song_details_base_url).text)
         song_data = helper.format_song(song_response[id], lyrics)
         if song_data:
             return song_data
@@ -54,8 +66,7 @@ def get_album(album_id, lyrics):
     try:
         response = requests.get(endpoints.album_details_base_url+album_id)
         if response.status_code == 200:
-            songs_json = response.text.encode().decode('unicode-escape')
-            songs_json = json.loads(songs_json)
+            songs_json = parse_json(response.text)
             return helper.format_album(songs_json, lyrics)
     except Exception as e:
         print(e)
@@ -74,11 +85,7 @@ def get_playlist(listId, lyrics):
     try:
         response = requests.get(endpoints.playlist_details_base_url+listId)
         if response.status_code == 200:
-            try:
-                songs_json = json.loads(response.text)
-            except json.JSONDecodeError:
-                songs_json = response.text.encode().decode('unicode-escape')
-                songs_json = json.loads(songs_json)
+            songs_json = parse_json(response.text)
             return helper.format_playlist(songs_json, lyrics)
         return None
     except Exception:
